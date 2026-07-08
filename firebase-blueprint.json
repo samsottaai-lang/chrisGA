@@ -1,0 +1,12 @@
+{
+  "collections": {
+    "leaderboard": {
+      "name": "string",
+      "score": "number",
+      "time": "number",
+      "kills": "number",
+      "character": "string",
+      "createdAt": "timestamp"
+    }
+  }
+}

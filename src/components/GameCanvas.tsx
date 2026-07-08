@@ -185,6 +185,7 @@ export default function GameCanvas({
     dashVx: 0,
     dashVy: 0,
     victoryTargetTime: 600, // 10 minutes (600s) survival
+    jihoonBuffEndTime: 0,
   });
 
   // Store weapon levels in a ref for bullet spawning
@@ -202,9 +203,9 @@ export default function GameCanvas({
   useEffect(() => {
     // Apply permanent upgrades
     const hpBonus = 1 + upgrades.maxHpLevel * 0.1;
-    const speedBonus = 1 + upgrades.speedLevel * 0.05;
+    const speedBonus = (1 + upgrades.speedLevel * 0.05) * (character.id === 'sua' ? 1.15 : 1.0);
     const damageMultiplier = 1 + upgrades.damageLevel * 0.1;
-    const magnetBonus = 1 + upgrades.magnetLevel * 0.15;
+    const magnetBonus = (1 + upgrades.magnetLevel * 0.15) * (character.id === 'sua' ? 1.5 : 1.0);
     const dashCooldownReduction = upgrades.dashLevel * 0.1;
 
     gameStats.current.maxHp = Math.round(character.baseHp * hpBonus);
@@ -689,8 +690,11 @@ export default function GameCanvas({
             // Apply movement with normalize to prevent diagonal warp speed
             if (moveX !== 0 || moveY !== 0) {
               const len = Math.sqrt(moveX * moveX + moveY * moveY);
-              stats.playerX += (moveX / len) * stats.speed * delta * 60;
-              stats.playerY += (moveY / len) * stats.speed * delta * 60;
+              const currentSpeed = (character.id === 'jihoon' && Date.now() < stats.jihoonBuffEndTime)
+                ? stats.speed * 1.4
+                : stats.speed;
+              stats.playerX += (moveX / len) * currentSpeed * delta * 60;
+              stats.playerY += (moveY / len) * currentSpeed * delta * 60;
             }
           }
 
@@ -1250,6 +1254,20 @@ export default function GameCanvas({
 
     stats.hp -= finalAmount;
     setHudHp(Math.round(stats.hp));
+
+    // Jihoon passive: 40% speed boost on taking damage for 2 seconds
+    if (character.id === 'jihoon') {
+      stats.jihoonBuffEndTime = Date.now() + 2000;
+      floatingTextsRef.current.push({
+        x: stats.playerX,
+        y: stats.playerY - 32,
+        text: '🛡️ 철벽 가속!',
+        color: '#10b981',
+        life: 0,
+        maxLife: 30,
+        isCritical: true,
+      });
+    }
 
     // Screen Shake or flash particles around player
     for (let i = 0; i < 8; i++) {

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { GameScore } from '../types';
 import { Trophy, RefreshCw, Home, Share2, Award, ShieldAlert, BarChart3, Star } from 'lucide-react';
+import { collection, addDoc, serverTimestamp, query, orderBy, limit, getDocs } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 
 interface GameOverScreenProps {
   victory: boolean;
@@ -12,6 +14,7 @@ interface GameOverScreenProps {
   nickname: string;
   difficulty: string;
   stageId: string;
+  characterName: string;
   onRestart: () => void;
   onGoHome: () => void;
   onRankingRegistered: () => void;
@@ -27,6 +30,7 @@ export default function GameOverScreen({
   nickname,
   difficulty,
   stageId,
+  characterName,
   onRestart,
   onGoHome,
   onRankingRegistered,
@@ -44,14 +48,47 @@ export default function GameOverScreen({
     loadRankings();
   }, []);
 
-  const loadRankings = () => {
-    // Standard mock database items
+  const loadRankings = async () => {
+    // 1. Try loading from Firestore
+    try {
+      const q = query(
+        collection(db, 'leaderboard'),
+        orderBy('score', 'desc'),
+        limit(10)
+      );
+      const snapshot = await getDocs(q);
+      const dbRanks: GameScore[] = [];
+      snapshot.forEach((doc) => {
+        const data = doc.data();
+        dbRanks.push({
+          nickname: data.name || data.nickname || '익명',
+          score: data.score || 0,
+          survivalTime: data.time || data.survivalTime || 0,
+          kills: data.kills || 0,
+          level: data.level || 1,
+          difficulty: data.difficulty || '하',
+          stage: data.stage || '초등학교 구역',
+          character: data.character,
+          date: data.createdAt ? new Date(data.createdAt.seconds * 1000).toISOString().split('T')[0] : '방금 전',
+        });
+      });
+
+      if (dbRanks.length > 0) {
+        setGlobalRankings(dbRanks);
+        setLocalRankings(dbRanks.filter(x => x.nickname === rankingName || x.nickname === nickname).slice(0, 5));
+        return;
+      }
+    } catch (e) {
+      console.error("Error loading global rankings from Firestore: ", e);
+    }
+
+    // Fallback: Standard mock database items
     const defaultRanks: GameScore[] = [
-      { nickname: '학업우수자', score: 38000, survivalTime: 600, kills: 980, level: 25, difficulty: '상', stage: '초등학교 구역', date: '2026-07-01' },
-      { nickname: '선도위원장', score: 25000, survivalTime: 600, kills: 720, level: 21, difficulty: '중', stage: '초등학교 구역', date: '2026-07-03' },
-      { nickname: '크리스복제인간', score: 18000, survivalTime: 450, kills: 480, level: 16, difficulty: '하', stage: '초등학교 구역', date: '2026-07-04' },
-      { nickname: '공부벌레', score: 12000, survivalTime: 320, kills: 350, level: 12, difficulty: '하', stage: '초등학교 구역', date: '2026-07-05' },
-      { nickname: '빵셔틀탈출러', score: 9500, survivalTime: 280, kills: 280, level: 10, difficulty: '하', stage: '초등학교 구역', date: '2026-07-06' },
+      { nickname: '수아사랑', score: 38000, survivalTime: 600, kills: 980, level: 25, difficulty: '상', stage: '초등학교 구역', date: '2026-07-01' },
+      { nickname: '지훈수호', score: 25000, survivalTime: 600, kills: 720, level: 21, difficulty: '중', stage: '초등학교 구역', date: '2026-07-03' },
+      { nickname: '전공의정석', score: 18000, survivalTime: 450, kills: 480, level: 16, difficulty: '하', stage: '초등학교 구역', date: '2026-07-04' },
+      { nickname: '공부왕지훈', score: 12000, survivalTime: 320, kills: 350, level: 12, difficulty: '하', stage: '초등학교 구역', date: '2026-07-05' },
+      { nickname: '수아최고', score: 9500, survivalTime: 280, kills: 280, level: 10, difficulty: '하', stage: '초등학교 구역', date: '2026-07-06' },
     ];
 
     const stored = localStorage.getItem('school_attack_rankings');
@@ -74,7 +111,7 @@ export default function GameOverScreen({
     setLocalRankings(unique.filter(x => x.nickname === rankingName || x.nickname === nickname).slice(0, 5));
   };
 
-  const handleRegisterRanking = () => {
+  const handleRegisterRanking = async () => {
     if (!rankingName.trim()) {
       alert('등록할 이름을 기입해주세요!');
       return;
@@ -97,7 +134,24 @@ export default function GameOverScreen({
       date: new Date().toISOString().split('T')[0],
     };
 
-    // Load, Append and Save
+    // 1. Save to Firestore (Real-time global DB)
+    try {
+      await addDoc(collection(db, 'leaderboard'), {
+        name: rankingName.trim(),
+        score: score,
+        time: survivalTime,
+        kills: kills,
+        character: characterName, // "지훈" or "수아"
+        createdAt: serverTimestamp(),
+        stage: stageNameMap[stageId] || '초등학교 구역',
+        difficulty: difficulty,
+        level: level
+      });
+    } catch (e) {
+      console.error("Firestore save error: ", e);
+    }
+
+    // 2. Save to Local fallback
     const stored = localStorage.getItem('school_attack_rankings');
     let list: GameScore[] = [];
     if (stored) {
@@ -121,16 +175,16 @@ export default function GameOverScreen({
 
     setRegistered(true);
     onRankingRegistered(); // Notify App to refresh its state points
-    loadRankings(); // Refresh UI
+    await loadRankings(); // Refresh UI
   };
 
   const handleShare = () => {
     const timeStr = `${Math.floor(survivalTime / 60)}분 ${survivalTime % 60}초`;
-    const shareText = `[크리스의 스쿨어택!] ${nickname}대원이 ${difficulty}난이도에서 ${timeStr} 생존, ${kills}명 처치하고 ${score}점을 획득했습니다! 명예전당 등재 성공!`;
+    const shareText = `[전교1등 서바이버!] ${nickname} 대원이 ${characterName} 캐릭터로 ${difficulty} 난이도에서 ${timeStr} 생존, ${kills}명 선도하고 ${score}점을 획득했습니다! 실시간 명예전당 등재 성공!`;
     
     if (navigator.clipboard) {
       navigator.clipboard.writeText(shareText);
-      alert('결과가 클립보드에 복사되었습니다. SNS에 자랑해 보세요!');
+      alert('결과가 클립보드에 복사되었습니다. SNS에 공유해보세요!');
     } else {
       alert(shareText);
     }
@@ -296,7 +350,14 @@ export default function GameOverScreen({
                         {idx + 1}
                       </span>
                       <div>
-                        <span className="font-extrabold text-slate-200">{rk.nickname}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-extrabold text-slate-200">{rk.nickname}</span>
+                          {rk.character && (
+                            <span className="text-[8.5px] px-1 py-0.2 rounded border border-indigo-900 bg-indigo-950/40 text-indigo-300">
+                              {rk.character}
+                            </span>
+                          )}
+                        </div>
                         <span className="text-[9px] text-slate-500 block">
                           {rk.stage} • {rk.difficulty}난이도
                         </span>

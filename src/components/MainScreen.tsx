@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { CHARACTERS, STAGES, DIFFICULTIES, CHALLENGES } from '../constants';
 import { Character, StageId, Difficulty, UpgradeState, GameScore } from '../types';
-import { Swords, Trophy, Sparkles, Lock, Gamepad2, Settings2, UserCheck, HelpCircle, Maximize, Minimize } from 'lucide-react';
+import { Swords, Trophy, Sparkles, Lock, Gamepad2, Settings2, UserCheck, HelpCircle, Maximize, Minimize, Globe } from 'lucide-react';
 import UpgradeMenu from './UpgradeMenu';
+import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 
 interface MainScreenProps {
   onStartGame: (config: {
@@ -30,11 +32,13 @@ export default function MainScreen({
   const [selectedStage, setSelectedStage] = useState<StageId>('elementary');
   const [selectedDifficulty, setSelectedDifficulty] = useState<Difficulty>('하');
   const [nickname, setNickname] = useState<string>(() => {
-    return localStorage.getItem('school_attack_nickname') || '모범크리스';
+    return localStorage.getItem('school_attack_nickname') || '전교1등지망';
   });
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [challenge, setChallenge] = useState('');
   const [localRankings, setLocalRankings] = useState<GameScore[]>([]);
+  const [globalRankings, setGlobalRankings] = useState<any[]>([]);
+  const [rankTab, setRankTab] = useState<'global' | 'local'>('global');
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const toggleFullscreen = () => {
@@ -57,7 +61,7 @@ export default function MainScreen({
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
 
-  // Select a challenge based on current date
+  // Select a challenge based on current date and load real-time global rankings
   useEffect(() => {
     const day = new Date().getDate();
     const index = day % CHALLENGES.length;
@@ -75,11 +79,31 @@ export default function MainScreen({
     } else {
       // Mock local best if empty
       const dummyRanks: GameScore[] = [
-        { nickname: '학업우수자', score: 12000, survivalTime: 600, kills: 450, level: 18, difficulty: '중', stage: '초등학교 구역', date: '2026-07-01' },
-        { nickname: '선도위원장', score: 8500, survivalTime: 420, kills: 310, level: 12, difficulty: '하', stage: '초등학교 구역', date: '2026-07-03' },
+        { nickname: '수아사랑', score: 15000, survivalTime: 600, kills: 450, level: 18, difficulty: '중', stage: '초등학교 구역', date: '2026-07-01' },
+        { nickname: '지훈단군', score: 9500, survivalTime: 420, kills: 310, level: 12, difficulty: '하', stage: '초등학교 구역', date: '2026-07-03' },
       ];
       setLocalRankings(dummyRanks);
     }
+
+    // Load real-time Global Rankings (Top 5) from Firestore
+    const q = query(
+      collection(db, 'leaderboard'),
+      orderBy('score', 'desc'),
+      limit(5)
+    );
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const ranks: any[] = [];
+      snapshot.forEach((doc) => {
+        ranks.push({ id: doc.id, ...doc.data() });
+      });
+      setGlobalRankings(ranks);
+    }, (error) => {
+      console.error("Global rankings listener error: ", error);
+    });
+
+    return () => {
+      unsubscribe();
+    };
   }, []);
 
   const handleStart = () => {
@@ -125,9 +149,9 @@ export default function MainScreen({
             </span>
           </div>
           <h1 className="text-3xl md:text-5xl font-black tracking-tight bg-gradient-to-r from-cyan-400 via-indigo-400 to-rose-400 bg-clip-text text-transparent filter drop-shadow-[0_2px_8px_rgba(99,102,241,0.3)]">
-            크리스의 스쿨어택!
+            전교1등 서바이버!
           </h1>
-          <p className="text-xs md:text-sm text-slate-400 mt-1">학교가 불량학생들과 유해환경에 침식되었습니다. 선생님이 도착할 때까지 생존하십시오!</p>
+          <p className="text-xs md:text-sm text-slate-400 mt-1">불량학생들과 유해환경에 잠식된 학교! 전교 1등의 자존심을 걸고 선생님이 오실 때까지 생존하십시오!</p>
         </div>
 
         {/* Stats and Upgrades Menu Trigger */}
@@ -350,32 +374,100 @@ export default function MainScreen({
 
           {/* Ranking & Help Section */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-            {/* Local Rankings */}
+            {/* Leaderboard Rankings */}
             <div className="bg-slate-900/30 border border-slate-800 rounded-2xl p-5">
-              <div className="flex items-center gap-2 mb-3.5">
-                <Trophy className="w-4 h-4 text-yellow-400" />
-                <h3 className="text-xs font-black text-slate-300 uppercase tracking-widest">명예의 전당 TOP 5 (로컬 기록)</h3>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 border-b border-slate-800/80 pb-3">
+                <div className="flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-yellow-400 animate-pulse" />
+                  <h3 className="text-xs font-black text-slate-200 uppercase tracking-widest">명예의 전당 TOP 5</h3>
+                </div>
+                
+                {/* Tab buttons */}
+                <div className="flex bg-slate-950 p-0.5 rounded-lg border border-slate-800 self-start sm:self-auto">
+                  <button
+                    onClick={() => setRankTab('global')}
+                    className={`flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                      rankTab === 'global'
+                        ? 'bg-indigo-600 text-white shadow'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <Globe className="w-3 h-3" />
+                    <span>글로벌 기록</span>
+                  </button>
+                  <button
+                    onClick={() => setRankTab('local')}
+                    className={`flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                      rankTab === 'local'
+                        ? 'bg-indigo-600 text-white shadow'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <span>내 기록</span>
+                  </button>
+                </div>
               </div>
+
               <div className="space-y-2">
-                {localRankings.length === 0 ? (
-                  <p className="text-xs text-slate-500 py-4 text-center">등록된 생존 명단이 없습니다.</p>
-                ) : (
-                  localRankings.map((rk, idx) => (
-                    <div key={idx} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-950/50 border border-slate-900 text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className={`w-5 h-5 rounded-md flex items-center justify-center font-bold ${
-                          idx === 0 ? 'bg-yellow-400 text-slate-950' : idx === 1 ? 'bg-slate-300 text-slate-950' : 'bg-slate-800 text-slate-400'
-                        }`}>
-                          {idx + 1}
-                        </span>
-                        <span className="font-bold text-slate-300">{rk.nickname}</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="font-bold text-cyan-400 block">{rk.score.toLocaleString()}</span>
-                        <span className="text-[9px] text-slate-500">{rk.stage} / {Math.floor(rk.survivalTime / 60)}분{rk.survivalTime % 60}초</span>
-                      </div>
+                {rankTab === 'global' ? (
+                  globalRankings.length === 0 ? (
+                    <div className="text-center py-6">
+                      <p className="text-xs text-slate-500 mb-1">글로벌 기록이 없습니다.</p>
+                      <span className="text-[10px] text-indigo-400/80">첫 영광의 기록을 등록해보세요!</span>
                     </div>
-                  ))
+                  ) : (
+                    globalRankings.map((rk, idx) => (
+                      <div key={rk.id || idx} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-950/50 border border-slate-900/80 text-xs hover:border-slate-800 transition-colors">
+                        <div className="flex items-center gap-2">
+                          <span className={`w-5 h-5 rounded-md flex items-center justify-center font-bold text-[10px] ${
+                            idx === 0 ? 'bg-yellow-400 text-slate-950 shadow-md shadow-yellow-500/10' : idx === 1 ? 'bg-slate-300 text-slate-950' : idx === 2 ? 'bg-amber-600 text-white' : 'bg-slate-800 text-slate-400'
+                          }`}>
+                            {idx + 1}
+                          </span>
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-slate-200">{rk.nickname}</span>
+                              {rk.character && (
+                                <span className="text-[8px] px-1 py-0.2 rounded border border-indigo-900 bg-indigo-950/40 text-indigo-300">
+                                  {rk.character}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[9px] text-slate-500 block sm:inline mt-0.5 sm:mt-0">
+                              {rk.stage || '고등학교'} • {rk.difficulty || '중'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span className="font-mono font-black text-cyan-400 text-sm block">{(rk.score || 0).toLocaleString()}</span>
+                          <span className="text-[9px] text-slate-500 block font-medium">
+                            {rk.kills || 0}킬 • {Math.floor((rk.time || rk.survivalTime || 0) / 60)}분{(rk.time || rk.survivalTime || 0) % 60}초
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )
+                ) : (
+                  localRankings.length === 0 ? (
+                    <p className="text-xs text-slate-500 py-4 text-center">등록된 생존 명단이 없습니다.</p>
+                  ) : (
+                    localRankings.map((rk, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-950/50 border border-slate-900 text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className={`w-5 h-5 rounded-md flex items-center justify-center font-bold ${
+                            idx === 0 ? 'bg-yellow-400 text-slate-950' : idx === 1 ? 'bg-slate-300 text-slate-950' : 'bg-slate-800 text-slate-400'
+                          }`}>
+                            {idx + 1}
+                          </span>
+                          <span className="font-bold text-slate-300">{rk.nickname}</span>
+                        </div>
+                        <div className="text-right">
+                          <span className="font-bold text-cyan-400 block">{rk.score.toLocaleString()}</span>
+                          <span className="text-[9px] text-slate-500">{rk.stage} / {Math.floor(rk.survivalTime / 60)}분{rk.survivalTime % 60}초</span>
+                        </div>
+                      </div>
+                    ))
+                  )
                 )}
               </div>
             </div>

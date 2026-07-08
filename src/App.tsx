@@ -180,6 +180,7 @@ export default function App() {
           nickname={activeConfig.nickname}
           difficulty={activeConfig.difficulty}
           stageId={activeConfig.stageId}
+          characterName={activeConfig.character ? activeConfig.character.name : '지훈'}
           onRankingRegistered={handleRankingRegistered}
           onRestart={() => setScreen('game')}
           onGoHome={() => setScreen('main')}
