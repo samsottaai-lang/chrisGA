@@ -158,7 +158,11 @@ export default function GameCanvas({
 
   // Weapons Level Mapping (id -> level)
   const [weaponLevels, setWeaponLevels] = useState<Record<string, number>>(() => {
-    return { [character.weaponId]: 1 };
+    const init: Record<string, number> = { pencil: 1 };
+    if (character.weaponId !== 'pencil') {
+      init[character.weaponId] = 1;
+    }
+    return init;
   });
 
   // Keep mutables in refs for high-performance canvas loops
@@ -189,7 +193,10 @@ export default function GameCanvas({
   });
 
   // Store weapon levels in a ref for bullet spawning
-  const weaponLevelsRef = useRef<Record<string, number>>({ [character.weaponId]: 1 });
+  const weaponLevelsRef = useRef<Record<string, number>>({
+    pencil: 1,
+    ...(character.weaponId !== 'pencil' ? { [character.weaponId]: 1 } : {})
+  });
 
   // Damage stats breakdown
   const damageDealtRef = useRef<Record<string, number>>({
@@ -815,11 +822,10 @@ export default function GameCanvas({
       // Cooldown reduces as weapon level increases
       const cooldown = Math.max(200, 800 - lvls.pencil * 80);
       if (now - lastFiredRef.current.pencil >= cooldown) {
-        lastFiredRef.current.pencil = now;
-
         // Target the closest enemy
         const closest = getClosestEnemy(stats.playerX, stats.playerY);
         if (closest) {
+          lastFiredRef.current.pencil = now;
           const angle = Math.atan2(closest.y - stats.playerY, closest.x - stats.playerX);
           
           // Shoot bullets based on level
@@ -888,32 +894,34 @@ export default function GameCanvas({
     if (lvls.chalk > 0) {
       const cooldown = Math.max(600, 1500 - lvls.chalk * 150);
       if (now - lastFiredRef.current.chalk >= cooldown) {
-        lastFiredRef.current.chalk = now;
+        if (enemiesRef.current.length > 0) {
+          lastFiredRef.current.chalk = now;
 
-        // Fire homing bullets at random enemies
-        const count = lvls.chalk >= 4 ? 4 : lvls.chalk >= 2 ? 2 : 1;
-        const damage = Math.round(20 * (1 + lvls.chalk * 0.2) * damageMultiplier);
+          // Fire homing bullets at random enemies
+          const count = lvls.chalk >= 4 ? 4 : lvls.chalk >= 2 ? 2 : 1;
+          const damage = Math.round(20 * (1 + lvls.chalk * 0.2) * damageMultiplier);
 
-        for (let i = 0; i < count; i++) {
-          if (enemiesRef.current.length > 0) {
-            // Pick random target
-            const randEnemy = enemiesRef.current[Math.floor(Math.random() * enemiesRef.current.length)];
-            const angle = Math.atan2(randEnemy.y - stats.playerY, randEnemy.x - stats.playerX);
-            
-            bulletsRef.current.push({
-              id: Math.random().toString(),
-              x: stats.playerX,
-              y: stats.playerY,
-              vx: Math.cos(angle) * 5,
-              vy: Math.sin(angle) * 5,
-              radius: 6,
-              damage,
-              pierce: 1,
-              color: '#f43f5e', // rose-500
-              type: 'chalk',
-              targetEnemyId: randEnemy.id,
-              angle,
-            });
+          for (let i = 0; i < count; i++) {
+            if (enemiesRef.current.length > 0) {
+              // Pick random target
+              const randEnemy = enemiesRef.current[Math.floor(Math.random() * enemiesRef.current.length)];
+              const angle = Math.atan2(randEnemy.y - stats.playerY, randEnemy.x - stats.playerX);
+              
+              bulletsRef.current.push({
+                id: Math.random().toString(),
+                x: stats.playerX,
+                y: stats.playerY,
+                vx: Math.cos(angle) * 5,
+                vy: Math.sin(angle) * 5,
+                radius: 6,
+                damage,
+                pierce: 1,
+                color: '#f43f5e', // rose-500
+                type: 'chalk',
+                targetEnemyId: randEnemy.id,
+                angle,
+              });
+            }
           }
         }
       }
@@ -923,33 +931,35 @@ export default function GameCanvas({
     if (lvls.mother > 0) {
       const cooldown = Math.max(2500, 5000 - lvls.mother * 500);
       if (now - lastFiredRef.current.mother >= cooldown) {
-        lastFiredRef.current.mother = now;
+        if (enemiesRef.current.length > 0) {
+          lastFiredRef.current.mother = now;
 
-        // Target either boss or the dense group of enemies
-        let targetX = stats.playerX + (Math.random() - 0.5) * 300;
-        let targetY = stats.playerY + (Math.random() - 0.5) * 300;
+          // Target either boss or the dense group of enemies
+          let targetX = stats.playerX + (Math.random() - 0.5) * 300;
+          let targetY = stats.playerY + (Math.random() - 0.5) * 300;
 
-        // Attempt to find boss or close enemy clump
-        const boss = enemiesRef.current.find(e => e.isBoss);
-        if (boss) {
-          targetX = boss.x;
-          targetY = boss.y;
-        } else if (enemiesRef.current.length > 0) {
-          const rand = enemiesRef.current[Math.floor(Math.random() * enemiesRef.current.length)];
-          targetX = rand.x;
-          targetY = rand.y;
+          // Attempt to find boss or close enemy clump
+          const boss = enemiesRef.current.find(e => e.isBoss);
+          if (boss) {
+            targetX = boss.x;
+            targetY = boss.y;
+          } else if (enemiesRef.current.length > 0) {
+            const rand = enemiesRef.current[Math.floor(Math.random() * enemiesRef.current.length)];
+            targetX = rand.x;
+            targetY = rand.y;
+          }
+
+          // Add strike target Area
+          strikesRef.current.push({
+            x: targetX,
+            y: targetY,
+            radius: 80 + lvls.mother * 15,
+            timer: 0.8, // 0.8s warning before strike
+            maxTimer: 0.8,
+            triggered: false,
+            type: 'mother',
+          });
         }
-
-        // Add strike target Area
-        strikesRef.current.push({
-          x: targetX,
-          y: targetY,
-          radius: 80 + lvls.mother * 15,
-          timer: 0.8, // 0.8s warning before strike
-          maxTimer: 0.8,
-          triggered: false,
-          type: 'mother',
-        });
       }
     }
   };
@@ -1763,36 +1773,403 @@ export default function GameCanvas({
       }
     }
 
-    // 6. Draw Player (모범생)
+    // 6. Draw Player (모범생 캐릭터 정밀 일러스트화)
     ctx.save();
+    const px = stats.playerX - cameraX;
+    const py = stats.playerY - cameraY;
+    const r = stats.playerRadius;
+
     // Shield Magnet circle overlay
     ctx.beginPath();
-    ctx.arc(stats.playerX - cameraX, stats.playerY - cameraY, stats.playerRadius + (stats.isDashing ? 12 : 6), 0, Math.PI * 2);
-    ctx.strokeStyle = stats.isDashing ? '#ffffff' : `${character.imageColor}30`;
+    ctx.arc(px, py, r + (stats.isDashing ? 12 : 6), 0, Math.PI * 2);
+    ctx.strokeStyle = stats.isDashing ? '#ffffff' : `${character.imageColor}35`;
     ctx.lineWidth = stats.isDashing ? 3 : 1;
     ctx.stroke();
 
-    // Core Player Avatar
+    // 1) 수아의 분홍색 백팩 그리기 (플레이어 뒤에 위치하므로 먼저 그려야 함)
+    if (character.id === 'sua') {
+      ctx.save();
+      ctx.fillStyle = '#ff71b3'; // 핑크색 백팩
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      // 가방 모양
+      ctx.roundRect(px - r - 4, py - 4, 8, 12, 3);
+      ctx.fill();
+      ctx.stroke();
+      // 지퍼라인 디테일
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px - r - 2, py + 2, 4, 1.5);
+      ctx.restore();
+    }
+
+    // 2) 몸통/얼굴 베이스(피부톤) 그리기
     ctx.beginPath();
-    ctx.arc(stats.playerX - cameraX, stats.playerY - cameraY, stats.playerRadius, 0, Math.PI * 2);
-    ctx.fillStyle = character.imageColor;
-    ctx.shadowBlur = 15;
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffe4e6'; // 귀여운 살구빛 피부톤 (#ffe4e6)
+    ctx.shadowBlur = 12;
     ctx.shadowColor = character.imageColor;
     ctx.fill();
 
-    // Student Glasses / Eye wear detail to emphasize School theme!
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(stats.playerX - cameraX - 10, stats.playerY - cameraY - 4, 7, 5); // left glass
-    ctx.fillRect(stats.playerX - cameraX + 3, stats.playerY - cameraY - 4, 7, 5);  // right glass
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(stats.playerX - cameraX - 7, stats.playerY - cameraY - 2, 2, 2);
-    ctx.fillRect(stats.playerX - cameraX + 6, stats.playerY - cameraY - 2, 2, 2);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(stats.playerX - cameraX - 3, stats.playerY - cameraY - 2);
-    ctx.lineTo(stats.playerX - cameraX + 3, stats.playerY - cameraY - 2);
-    ctx.stroke();
+    if (character.id === 'jihoon') {
+      // --- 지훈: 단정한 스마트 학급반장 스타 일러스트 ---
+      const hpPct = stats.hp / stats.maxHp;
+      const isLowHp = hpPct < 0.3;
+
+      // 양쪽 귀 그리기
+      ctx.fillStyle = '#ffe4e6';
+      ctx.beginPath();
+      ctx.arc(px - r - 1, py + 1, 3.5, 0, Math.PI * 2);
+      ctx.arc(px + r + 1, py + 1, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 머리카락 그리기 (가르마 머리 스타일)
+      ctx.fillStyle = '#1e293b'; // 검은 가르마 헤어
+      ctx.beginPath();
+      ctx.arc(px, py - 2, r, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.lineTo(px + r, py);
+      ctx.lineTo(px + r - 3, py - 3);
+      ctx.lineTo(px + 2, py - 6); // 가르마 틈새
+      ctx.lineTo(px - 2, py - 6); // 가르마
+      ctx.lineTo(px - r + 3, py - 3);
+      ctx.lineTo(px - r, py);
+      ctx.closePath();
+      ctx.fill();
+
+      // 머리카락 윤기/광택 엔젤링 효과 (Glossy Ring)
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(px, py - 1, r - 3, Math.PI * 1.2, Math.PI * 1.8);
+      ctx.stroke();
+
+      // 눈 및 안경 그리기 (지훈 시그니처 아이웨어)
+      // 안경테
+      ctx.strokeStyle = '#020617';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px - 9, py - 3.5, 7, 5);
+      ctx.strokeRect(px + 2, py - 3.5, 7, 5);
+      // 안경 브릿지 연결선
+      ctx.beginPath();
+      ctx.moveTo(px - 2, py - 1);
+      ctx.lineTo(px + 2, py - 1);
+      ctx.stroke();
+
+      // 안경 템플 (귀로 이어지는 다리)
+      ctx.beginPath();
+      ctx.moveTo(px - 9, py - 1.5);
+      ctx.lineTo(px - r, py - 1);
+      ctx.moveTo(px + 9, py - 1.5);
+      ctx.lineTo(px + r, py - 1);
+      ctx.stroke();
+
+      // 상황에 따른 다이나믹 표정 묘사
+      if (isLowHp) {
+        // 저체력: 당황한 눈과 입, 식은땀 눈물방울
+        ctx.fillStyle = '#020617';
+        // 땀흘리는 눈 ( > < 모양)
+        ctx.strokeStyle = '#020617';
+        ctx.lineWidth = 1.5;
+        // 왼쪽 눈 >
+        ctx.beginPath();
+        ctx.moveTo(px - 7.5, py - 2); ctx.lineTo(px - 5, py - 1); ctx.lineTo(px - 7.5, py);
+        ctx.stroke();
+        // 오른쪽 눈 <
+        ctx.beginPath();
+        ctx.moveTo(px + 7.5, py - 2); ctx.lineTo(px + 5, py - 1); ctx.lineTo(px + 7.5, py);
+        ctx.stroke();
+
+        // 삐죽삐죽 한 입 모양 (긴장)
+        ctx.beginPath();
+        ctx.moveTo(px - 3, py + 4.5);
+        ctx.lineTo(px + 3, py + 3.5);
+        ctx.lineTo(px - 1, py + 5.5);
+        ctx.stroke();
+
+        // 파란 식은땀 이펙트 그리기
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(px - r + 3, py - 2, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(px - r + 3, py - 2);
+        ctx.lineTo(px - r + 1, py);
+        ctx.lineTo(px - r + 5, py);
+        ctx.fill();
+      } else {
+        // 정상 상태: 차분한 모범생 눈
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(px - 5.5, py - 1, 1.5, 0, Math.PI * 2);
+        ctx.arc(px + 5.5, py - 1, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(px - 5.8, py - 1.2, 0.5, 0, Math.PI * 2);
+        ctx.arc(px + 5.2, py - 1.2, 0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 미소 입
+        ctx.strokeStyle = '#020617';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(px, py + 2.5, 2.5, 0, Math.PI);
+        ctx.stroke();
+      }
+
+      // 안경알 광채 하이라이트 (시그니처 반사효과)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(px - 8.5, py - 3);
+      ctx.lineTo(px - 4, py - 3);
+      ctx.lineTo(px - 6.5, py + 1);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(px + 2.5, py - 3);
+      ctx.lineTo(px + 7, py - 3);
+      ctx.lineTo(px + 4.5, py + 1);
+      ctx.closePath();
+      ctx.fill();
+
+      // 교복 겉옷 (네이비 반장 자켓 및 가슴 반장 배지)
+      ctx.fillStyle = '#312e81'; 
+      ctx.beginPath();
+      ctx.moveTo(px - r * 0.7, py + r * 0.65);
+      ctx.lineTo(px + r * 0.7, py + r * 0.65);
+      ctx.lineTo(px + r * 0.45, py + r);
+      ctx.lineTo(px - r * 0.45, py + r);
+      ctx.closePath();
+      ctx.fill();
+
+      // 황금 반장 배지 (지훈의 자존심!)
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(px - r * 0.38, py + r * 0.78, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 화이트 이너 와이셔츠 카라 (V넥 안쪽)
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(px - 3, py + r * 0.65);
+      ctx.lineTo(px + 3, py + r * 0.65);
+      ctx.lineTo(px, py + r * 0.88);
+      ctx.closePath();
+      ctx.fill();
+
+      // 반장 붉은 넥타이
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(px - 1.5, py + r * 0.72);
+      ctx.lineTo(px + 1.5, py + r * 0.72);
+      ctx.lineTo(px + 2, py + r * 0.98);
+      ctx.lineTo(px, py + r * 1.15);
+      ctx.lineTo(px - 2, py + r * 0.98);
+      ctx.closePath();
+      ctx.fill();
+
+    } else if (character.id === 'sua') {
+      // --- 수아: 러블리 포니테일 속사 딜러 스타 일러스트 ---
+      const hpPct = stats.hp / stats.maxHp;
+      const isLowHp = hpPct < 0.3;
+
+      // 양쪽 귀 그리기
+      ctx.fillStyle = '#ffe4e6';
+      ctx.beginPath();
+      ctx.arc(px - r - 1, py + 1, 3.5, 0, Math.PI * 2);
+      ctx.arc(px + r + 1, py + 1, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 1) 묶은 포니테일 머리 뭉치 뒷부분 그리기 (왼쪽 뒤에서 휘날림)
+      ctx.save();
+      ctx.fillStyle = '#78350f'; // 부드러운 갈색 헤어
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1;
+      
+      // 분홍색 머리방울 매듭
+      ctx.beginPath();
+      ctx.arc(px - r + 2, py - r * 0.4, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ff71b3';
+      ctx.fill();
+
+      // 휘날리는 포니테일 갈래 꼬리
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.moveTo(px - r + 1, py - r * 0.3);
+      ctx.quadraticCurveTo(px - r - 13, py + 1, px - r - 17, py + 8);
+      ctx.quadraticCurveTo(px - r - 9, py + 13, px - r + 2, py + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // 2) 앞머리 및 옆 애교머리 그리기
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.arc(px, py - 2, r, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.lineTo(px + r, py + 1);
+      ctx.lineTo(px + r - 3, py - 1);
+      ctx.lineTo(px + 4, py - 3.2);
+      ctx.lineTo(px, py - r * 0.35); // 살짝 갈라진 시스루 앞머리 느낌
+      ctx.lineTo(px - 4, py - 3.2);
+      ctx.lineTo(px - r + 3, py - 1);
+      ctx.lineTo(px - r, py + 1);
+      ctx.closePath();
+      ctx.fill();
+
+      // 머리카락 윤기/광택 효과
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(px, py - 1, r - 3, Math.PI * 1.2, Math.PI * 1.8);
+      ctx.stroke();
+
+      // 수아 머리 위의 이쁜 스타 하트 핀 장식 (시그니처)
+      ctx.fillStyle = '#ff4da6';
+      ctx.beginPath();
+      ctx.arc(px + 5, py - r * 0.6, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 상황에 따른 다이나믹 표정 묘사
+      if (stats.isDashing) {
+        // 대쉬 중: 장난꾸러기 윙크 표정
+        // 왼쪽 감은 눈 ^
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px - 7.5, py - 0.5);
+        ctx.lineTo(px - 5, py - 2.5);
+        ctx.lineTo(px - 2.5, py - 0.5);
+        ctx.stroke();
+
+        // 오른쪽 초롱초롱한 눈
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(px + 4.5, py - 0.5, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(px + 3.8, py - 1.2, 1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 환한 미소 입
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(px, py + 2.5, 2.5, 0, Math.PI);
+        ctx.stroke();
+      } else if (isLowHp) {
+        // 저체력: 당황한 눈 ( 뱅글뱅글 골치아픈 눈 )
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.5;
+        // 왼쪽 뱅글이 눈용 원
+        ctx.beginPath();
+        ctx.arc(px - 4.8, py - 0.5, 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+        // 오른쪽 뱅글이 눈용 원
+        ctx.beginPath();
+        ctx.arc(px + 4.8, py - 0.5, 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 울상 입 모양
+        ctx.beginPath();
+        ctx.arc(px, py + 5.5, 2.5, Math.PI, 0);
+        ctx.stroke();
+
+        // 식은땀
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(px + r - 3, py - 2, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(px + r - 3, py - 2);
+        ctx.lineTo(px + r - 1, py);
+        ctx.lineTo(px + r - 5, py);
+        ctx.fill();
+      } else {
+        // 정상 상태: 영롱하고 사랑스러운 눈망울
+        ctx.fillStyle = '#1e293b'; 
+        ctx.beginPath();
+        ctx.arc(px - 4.5, py - 0.5, 3, 0, Math.PI * 2); // 왼쪽 눈
+        ctx.arc(px + 4.5, py - 0.5, 3, 0, Math.PI * 2); // 오른쪽 눈
+        ctx.fill();
+
+        // 눈동자 속 영롱한 화이트 스타 하이라이트
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(px - 5.5, py - 1.2, 0.9, 0, Math.PI * 2);
+        ctx.arc(px + 3.5, py - 1.2, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 큐트 살포시 웃는 입
+        ctx.strokeStyle = '#020617';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(px, py + 2.5, 2.2, 0, Math.PI);
+        ctx.stroke();
+      }
+
+      // 볼 터치(홍조)
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.45)';
+      ctx.beginPath();
+      ctx.arc(px - 6.5, py + r * 0.3, 2.5, 0, Math.PI * 2);
+      ctx.arc(px + 6.5, py + r * 0.3, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 교복 상의 (네이비 세일러 칼라 상의)
+      ctx.fillStyle = '#312e81'; 
+      ctx.beginPath();
+      ctx.moveTo(px - r * 0.7, py + r * 0.65);
+      ctx.lineTo(px + r * 0.7, py + r * 0.65);
+      ctx.lineTo(px + r * 0.45, py + r);
+      ctx.lineTo(px - r * 0.45, py + r);
+      ctx.closePath();
+      ctx.fill();
+
+      // 흰색 세일러 카라 깃 디테일
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(px - r * 0.5, py + r * 0.65);
+      ctx.lineTo(px - 1, py + r * 0.88);
+      ctx.lineTo(px - 1, py + r * 0.65);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(px + r * 0.5, py + r * 0.65);
+      ctx.lineTo(px + 1, py + r * 0.88);
+      ctx.lineTo(px + 1, py + r * 0.65);
+      ctx.closePath();
+      ctx.fill();
+
+      // 수아의 시그니처 붉은색 리본 타이
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(px, py + r * 0.78, 1.5, 0, Math.PI * 2); // 중심 매듭
+      ctx.fill();
+      
+      ctx.beginPath();
+      ctx.moveTo(px, py + r * 0.78);
+      ctx.lineTo(px - 4, py + r * 0.65);
+      ctx.lineTo(px - 4, py + r * 0.92);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(px, py + r * 0.78);
+      ctx.lineTo(px + 4, py + r * 0.65);
+      ctx.lineTo(px + 4, py + r * 0.92);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fillStyle = character.imageColor;
+      ctx.fill();
+    }
 
     ctx.restore();
 

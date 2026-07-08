@@ -20,7 +20,7 @@ export default function App() {
     character: null,
     stageId: 'elementary',
     difficulty: '하',
-    nickname: '모범크리스',
+    nickname: 'Attacker_chris',
   });
 
   // Upgrade point states & Cumulative Scores (Synchronized with localStorage)

@@ -41,6 +41,7 @@ export interface GameScore {
   difficulty: string;
   stage: string;
   date: string;
+  character?: string;
 }
 
 export type Difficulty = '하' | '중' | '상' | '해골';

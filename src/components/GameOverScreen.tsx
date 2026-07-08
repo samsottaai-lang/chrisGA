@@ -132,6 +132,7 @@ export default function GameOverScreen({
       difficulty,
       stage: stageNameMap[stageId] || '초등학교 구역',
       date: new Date().toISOString().split('T')[0],
+      character: characterName,
     };
 
     // 1. Save to Firestore (Real-time global DB)
@@ -223,10 +224,31 @@ export default function GameOverScreen({
                   <span className="text-[10px] bg-rose-500/10 border border-rose-500/20 text-rose-400 px-3 py-1 rounded-full font-bold tracking-widest uppercase animate-pulse">
                     SIGNAL LOST
                   </span>
-                  <h2 className="text-4xl md:text-5xl font-black text-rose-500 mt-2 tracking-tight">학교 정화 실패</h2>
+                  <h2 className="text-3xl md:text-4xl font-black text-rose-500 mt-2 tracking-tight">학교 정화 실패</h2>
                   <p className="text-xs text-slate-400 mt-1">유해환경과 불량 세력에 교복 나노수트 에너지가 소진되었습니다.</p>
                 </>
               )}
+            </div>
+
+            {/* HIGH-VISIBILITY ACTION BUTTONS (CENTERED & PROMINENT) */}
+            <div className="bg-slate-900/90 border-2 border-slate-700/80 p-4 rounded-2xl mb-6 shadow-xl relative overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 pointer-events-none" />
+              <div className="grid grid-cols-2 gap-3 relative z-10">
+                <button
+                  onClick={onRestart}
+                  className="flex flex-col items-center justify-center gap-1.5 bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-95 text-slate-950 rounded-xl py-3.5 px-2 font-black transition-transform cursor-pointer shadow-lg shadow-yellow-500/20 text-center"
+                >
+                  <RefreshCw className="w-5 h-5 animate-spin-slow text-slate-950" />
+                  <span className="text-xs md:text-sm">즉시 다시시작 (재출격)</span>
+                </button>
+                <button
+                  onClick={onGoHome}
+                  className="flex flex-col items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-xl py-3.5 px-2 font-bold transition-colors cursor-pointer text-center"
+                >
+                  <Home className="w-5 h-5 text-yellow-400" />
+                  <span className="text-xs md:text-sm">메인화면 (대기실)</span>
+                </button>
+              </div>
             </div>
 
             {/* Numeric Stats */}
@@ -248,6 +270,8 @@ export default function GameOverScreen({
                 <span className="text-base font-black text-yellow-400">+{score.toLocaleString()} PTS</span>
               </div>
             </div>
+
+
 
             {/* Damage Breakdown Stats */}
             <div className="space-y-3.5">

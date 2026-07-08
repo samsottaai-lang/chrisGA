@@ -32,7 +32,7 @@ export default function MainScreen({
   const [selectedStage, setSelectedStage] = useState<StageId>('elementary');
   const [selectedDifficulty, setSelectedDifficulty] = useState<Difficulty>('하');
   const [nickname, setNickname] = useState<string>(() => {
-    return localStorage.getItem('school_attack_nickname') || '전교1등지망';
+    return localStorage.getItem('school_attack_nickname') || 'Attacker_chris';
   });
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [challenge, setChallenge] = useState('');
@@ -322,23 +322,122 @@ export default function MainScreen({
 
                     {/* Card Upper */}
                     <div>
-                      <div className="flex justify-between items-start mb-4">
+                      <div className="flex justify-between items-start mb-3">
                         <div>
                           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{char.title}</span>
                           <h3 className="text-2xl font-black tracking-tight" style={{ color: char.imageColor }}>
                             {char.name}
                           </h3>
                         </div>
-                        {/* Decorative visual avatar representation */}
+                        {/* Status Icon/Badge */}
+                        <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                          char.id === 'jihoon' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20' : 'bg-pink-500/10 text-pink-400 border border-pink-500/20'
+                        }`}>
+                          {char.id === 'jihoon' ? '🛡️ 탱커형' : '⚡ 딜러형'}
+                        </span>
+                      </div>
+
+                      {/* Character visual cover representation */}
+                      <div className="w-full h-36 rounded-xl mb-4 overflow-hidden relative border border-slate-800/80 flex items-center justify-center bg-gradient-to-b from-slate-900 to-slate-950">
+                        {/* Background glowing glow */}
                         <div 
-                          className="w-10 h-10 rounded-xl flex items-center justify-center border text-white font-extrabold text-lg select-none"
-                          style={{ 
-                            backgroundColor: `${char.imageColor}20`,
-                            borderColor: char.imageColor,
-                            color: char.imageColor
-                          }}
-                        >
-                          {char.name[0]}
+                          className="absolute w-28 h-28 rounded-full blur-2xl opacity-25 pointer-events-none"
+                          style={{ backgroundColor: char.imageColor }}
+                        />
+                        
+                        {/* Custom Pure HTML/CSS Portrait that looks identical to our awesome 2D canvas character */}
+                        <div className="relative w-16 h-16 flex items-center justify-center scale-125 select-none">
+                          {/* Outer shield effect */}
+                          <div 
+                            className="absolute inset-0 rounded-full border border-dashed animate-spin-slow opacity-60"
+                            style={{ borderColor: char.imageColor }}
+                          />
+
+                          {/* Sua's Pink Backpack peek */}
+                          {char.id === 'sua' && (
+                            <div className="absolute left-1.5 top-4.5 w-4 h-7 bg-pink-500 border border-pink-600 rounded-md shadow-md z-0 flex flex-col justify-end p-0.5">
+                              <div className="w-full h-1 bg-white/40 rounded-full mb-1"></div>
+                            </div>
+                          )}
+
+                          {/* Face Base */}
+                          <div className="absolute w-11 h-11 bg-rose-100 rounded-full shadow-inner border border-rose-200/50 flex flex-col items-center justify-center overflow-visible z-10">
+                            {char.id === 'jihoon' ? (
+                              <>
+                                {/* Jihoon Hair */}
+                                <div className="absolute -top-1 left-0 right-0 h-5 bg-slate-800 rounded-t-full flex">
+                                  <div className="w-1/2 h-full bg-slate-800 rounded-tl-full border-r border-slate-900/30"></div>
+                                  <div className="w-1/2 h-full bg-slate-800 rounded-tr-full"></div>
+                                </div>
+                                <div className="absolute -top-0.5 -left-1 w-2.5 h-3 bg-slate-800 rounded-b-md"></div>
+                                <div className="absolute -top-0.5 -right-1 w-2.5 h-3 bg-slate-800 rounded-b-md"></div>
+
+                                {/* Jihoon Glasses */}
+                                <div className="absolute top-4.5 flex gap-1 z-20">
+                                  <div className="w-3.5 h-2.5 border border-slate-950 bg-white/10 rounded-sm relative">
+                                    <div className="absolute top-0.5 left-0.5 w-1 h-1 bg-white rounded-full scale-75"></div>
+                                  </div>
+                                  <div className="w-3.5 h-2.5 border border-slate-950 bg-white/10 rounded-sm relative">
+                                    <div className="absolute top-0.5 left-0.5 w-1 h-1 bg-white rounded-full scale-75"></div>
+                                  </div>
+                                </div>
+
+                                {/* Smart Smile */}
+                                <div className="absolute bottom-1.5 w-2 h-1 border-b border-slate-800 rounded-full"></div>
+
+                                {/* Tie */}
+                                <div className="absolute -bottom-2 w-5 h-2 bg-indigo-900 rounded-t-sm z-30 flex flex-col items-center justify-center">
+                                  <div className="w-0.5 h-full bg-red-500"></div>
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                {/* Sua Hair (Ponytail behind) */}
+                                <div className="absolute -left-3 top-3.5 w-3.5 h-4.5 bg-amber-950 rounded-l-2xl z-0 border-r border-slate-950/20"></div>
+                                <div className="absolute -left-1 top-2.5 w-2.5 h-2.5 bg-pink-500 rounded-full z-0"></div>
+
+                                {/* Sua Front Hair */}
+                                <div className="absolute -top-1 left-0 right-0 h-5 bg-amber-950 rounded-t-full"></div>
+                                <div className="absolute top-2 left-0 right-0 h-1 bg-amber-950 flex justify-between">
+                                  <div className="w-2.5 h-2 bg-amber-950 rounded-b-md"></div>
+                                  <div className="w-2.5 h-2 bg-amber-950 rounded-b-md"></div>
+                                </div>
+
+                                {/* Pretty Eyes */}
+                                <div className="absolute top-4.5 flex gap-2.5 z-20">
+                                  <div className="w-2.5 h-2.5 bg-slate-800 rounded-full relative flex items-center justify-center">
+                                    <div className="absolute top-0.5 left-0.5 w-0.5 h-0.5 bg-white rounded-full"></div>
+                                  </div>
+                                  <div className="w-2.5 h-2.5 bg-slate-800 rounded-full relative flex items-center justify-center">
+                                    <div className="absolute top-0.5 left-0.5 w-0.5 h-0.5 bg-white rounded-full"></div>
+                                  </div>
+                                </div>
+
+                                {/* Sua Cute Cheeks */}
+                                <div className="absolute top-6 flex justify-between w-full px-1.5">
+                                  <div className="w-1.5 h-1 bg-pink-400/40 rounded-full blur-[0.5px]"></div>
+                                  <div className="w-1.5 h-1 bg-pink-400/40 rounded-full blur-[0.5px]"></div>
+                                </div>
+
+                                {/* Pretty Smile */}
+                                <div className="absolute bottom-1.5 w-2.5 h-1.5 border-b border-rose-500 rounded-full"></div>
+
+                                {/* Ribbon Tie */}
+                                <div className="absolute -bottom-2 w-5 h-2 bg-indigo-900 rounded-t-sm z-30 flex justify-center items-center">
+                                  <div className="w-2.5 h-1.5 bg-rose-500 rounded-sm relative flex items-center justify-center">
+                                    <div className="absolute -left-1.5 w-1.5 h-1 bg-rose-500 rounded-sm"></div>
+                                    <div className="absolute -right-1.5 w-1.5 h-1 bg-rose-500 rounded-sm"></div>
+                                  </div>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Weapon & Skill Badge Overlay */}
+                        <div className="absolute bottom-1.5 left-1.5 right-1.5 flex justify-between items-center text-[9px] bg-slate-950/85 px-2.5 py-1 rounded-lg border border-slate-800/80 backdrop-blur-sm z-20">
+                          <span className="text-slate-400 font-bold">주무기 및 전술</span>
+                          <span className="text-yellow-400 font-extrabold">{char.id === 'jihoon' ? '📚 전공의 정석 장벽' : '✏️ 뾰족연필 폭포'}</span>
                         </div>
                       </div>
 
