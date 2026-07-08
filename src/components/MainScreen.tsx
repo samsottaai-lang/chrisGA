@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CHARACTERS, STAGES, DIFFICULTIES, CHALLENGES } from '../constants';
 import { Character, StageId, Difficulty, UpgradeState, GameScore } from '../types';
-import { Swords, Trophy, Sparkles, Lock, Gamepad2, Settings2, UserCheck, HelpCircle } from 'lucide-react';
+import { Swords, Trophy, Sparkles, Lock, Gamepad2, Settings2, UserCheck, HelpCircle, Maximize, Minimize } from 'lucide-react';
 import UpgradeMenu from './UpgradeMenu';
 
 interface MainScreenProps {
@@ -35,6 +35,27 @@ export default function MainScreen({
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [challenge, setChallenge] = useState('');
   const [localRankings, setLocalRankings] = useState<GameScore[]>([]);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen()
+        .then(() => setIsFullscreen(true))
+        .catch((err) => console.error("Fullscreen error:", err));
+    } else {
+      document.exitFullscreen()
+        .then(() => setIsFullscreen(false))
+        .catch((err) => console.error("Exit fullscreen error:", err));
+    }
+  };
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
 
   // Select a challenge based on current date
   useEffect(() => {
@@ -126,6 +147,15 @@ export default function MainScreen({
           >
             <Settings2 className="w-3.5 h-3.5" />
             <span>영구 능력 강화</span>
+          </button>
+
+          <div className="w-px h-8 bg-slate-800 hidden sm:block" />
+          <button
+            onClick={toggleFullscreen}
+            className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 hover:bg-slate-800 text-slate-300 hover:text-white px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-md"
+          >
+            {isFullscreen ? <Minimize className="w-3.5 h-3.5 text-cyan-400" /> : <Maximize className="w-3.5 h-3.5 text-cyan-400" />}
+            <span>{isFullscreen ? '창모드' : '전체화면'}</span>
           </button>
         </div>
       </header>
@@ -366,7 +396,7 @@ export default function MainScreen({
               </div>
 
               <div className="border-t border-slate-800/80 pt-4 mt-4 text-[11px] text-slate-500">
-                선생님 도착 예정 시간: <strong className="text-rose-400">10분 (초고속 배속 테스트 지원)</strong>
+                선생님 도착 예정 시간: <strong className="text-rose-400">10분</strong>
               </div>
             </div>
           </div>

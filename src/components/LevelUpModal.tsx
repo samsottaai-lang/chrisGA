@@ -54,7 +54,7 @@ export default function LevelUpModal({ level, choices, weaponLevels, onSelect }:
               <button
                 key={item.id}
                 onClick={() => onSelect(item)}
-                className={`w-full text-left p-4 rounded-2xl border transition-all duration-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 cursor-pointer relative group overflow-hidden ${borderClass}`}
+                className={`w-full text-left p-3.5 rounded-2xl border transition-all duration-200 flex items-center justify-between gap-4 cursor-pointer relative group overflow-hidden ${borderClass}`}
               >
                 {/* Decorative hover overlay glow */}
                 <div 
@@ -62,10 +62,10 @@ export default function LevelUpModal({ level, choices, weaponLevels, onSelect }:
                   style={{ backgroundColor: item.color }}
                 />
 
-                <div className="flex items-start gap-4 flex-1">
+                <div className="flex items-center gap-3.5 flex-1 min-w-0">
                   {/* Skill Color Badge */}
                   <div 
-                    className="w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 text-slate-100 font-black text-xl select-none"
+                    className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 text-slate-100 font-black text-lg select-none"
                     style={{ 
                       backgroundColor: `${item.color}15`, 
                       borderColor: item.color,
@@ -75,26 +75,31 @@ export default function LevelUpModal({ level, choices, weaponLevels, onSelect }:
                     {item.name[0]}
                   </div>
 
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-extrabold text-base text-slate-100 group-hover:text-white transition-colors">
+                      <h3 className="font-extrabold text-sm md:text-base text-slate-100 group-hover:text-white transition-colors truncate">
                         {item.name}
                       </h3>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${bgLight}`}>
+                      <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${bgLight}`}>
                         {item.rarity}
                       </span>
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
-                        {isNew ? 'NEW' : `현재 Lv.${currentLvl}`}
+                      <span className="text-[9px] font-bold px-1 py-0.5 rounded bg-slate-800 text-slate-400">
+                        {isNew ? 'NEW' : `Lv.${currentLvl}`}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400 mt-1 leading-normal">
-                      {item.description}
-                    </p>
+                    
+                    {/* Inline Enhancement Effect right below name */}
+                    <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                      <span className="text-[9px] text-slate-500 font-extrabold uppercase tracking-wider shrink-0">강화:</span>
+                      <span className="text-xs font-bold text-emerald-400 group-hover:text-emerald-300 transition-colors truncate">
+                        {item.effect}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="w-full md:w-auto md:text-right border-t md:border-t-0 border-slate-800/80 pt-2.5 md:pt-0">
-                  <span className="text-[10px] text-slate-500 font-bold block uppercase tracking-widest">강화 효과</span>
+                <div className="hidden sm:block shrink-0 text-right">
+                  <span className="text-[9px] text-slate-500 font-bold block uppercase tracking-widest">강화 효과</span>
                   <span className="text-xs font-bold text-emerald-400 block mt-0.5 group-hover:text-emerald-300 transition-colors">
                     {item.effect}
                   </span>

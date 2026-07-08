@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { Character, StageId, Difficulty, UpgradeState, InGameItem } from '../types';
 import { LEVEL_UP_CHOICES } from '../constants';
-import { Pause, Play, ShieldAlert, Award, Zap, HelpCircle, FastForward } from 'lucide-react';
+import { Pause, Play, ShieldAlert, Award, Zap, HelpCircle, FastForward, Maximize, Minimize } from 'lucide-react';
 import LevelUpModal from './LevelUpModal';
 
 interface GameCanvasProps {
@@ -57,6 +57,7 @@ interface Enemy {
   attackCooldown: number; // ms
   angle?: number;
   lastShotTime?: number;
+  shape?: 'circle' | 'square' | 'triangle' | 'pentagon' | 'star' | 'cross' | 'hexagon';
 }
 
 interface Gem {
@@ -112,10 +113,37 @@ export default function GameCanvas({
   // Time speed multiplier for testing (x1, x5, x20)
   const [timeMultiplier, setTimeMultiplier] = useState<number>(1);
 
+  // Fullscreen States
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen()
+        .then(() => setIsFullscreen(true))
+        .catch((err) => console.error("Fullscreen error:", err));
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen()
+          .then(() => setIsFullscreen(false))
+          .catch((err) => console.error("Exit fullscreen error:", err));
+      }
+    }
+  };
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
   // Pause States
   const [isPaused, setIsPaused] = useState(false);
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [levelUpChoices, setLevelUpChoices] = useState<InGameItem[]>([]);
+  const [isDying, setIsDying] = useState(false);
+  const isDyingRef = useRef(false);
 
   // HUD sync states
   const [hudHp, setHudHp] = useState(character.baseHp);
@@ -513,6 +541,42 @@ export default function GameCanvas({
         break;
     }
 
+    // Shapes and slight color modifications for variety
+    let shape: 'circle' | 'square' | 'triangle' | 'pentagon' | 'star' | 'cross' | 'hexagon' = 'circle';
+    
+    if (type === 'swarm') {
+      const rShape = Math.random();
+      shape = rShape < 0.45 ? 'triangle' : rShape < 0.8 ? 'square' : 'circle';
+    } else if (type === 'blaster') {
+      shape = Math.random() < 0.5 ? 'hexagon' : 'pentagon';
+    } else if (type === 'hazard') {
+      shape = Math.random() < 0.5 ? 'square' : 'cross';
+    } else if (type === 'reinforced') {
+      shape = Math.random() < 0.5 ? 'star' : 'hexagon';
+    } else if (type === 'boss') {
+      shape = 'star';
+    }
+
+    // Slightly randomize color palette for beautiful variety
+    let finalColor = color;
+    const variantRand = Math.random();
+    if (type === 'swarm') {
+      const swarmColors = ['#a855f7', '#c084fc', '#8b5cf6', '#d946ef', '#e879f9'];
+      finalColor = swarmColors[Math.floor(variantRand * swarmColors.length)];
+    } else if (type === 'blaster') {
+      const blasterColors = ['#84cc16', '#a3e635', '#22c55e', '#10b981', '#4ade80'];
+      finalColor = blasterColors[Math.floor(variantRand * blasterColors.length)];
+    } else if (type === 'hazard') {
+      const hazardColors = ['#3b82f6', '#60a5fa', '#6366f1', '#1d4ed8', '#0284c7'];
+      finalColor = hazardColors[Math.floor(variantRand * hazardColors.length)];
+    } else if (type === 'reinforced') {
+      const reinfColors = ['#f97316', '#fb923c', '#ea580c', '#f59e0b', '#f43f5e'];
+      finalColor = reinfColors[Math.floor(variantRand * reinfColors.length)];
+    } else if (type === 'boss') {
+      const bossColors = ['#ef4444', '#dc2626', '#b91c1c', '#f43f5e'];
+      finalColor = bossColors[Math.floor(variantRand * bossColors.length)];
+    }
+
     enemiesRef.current.push({
       id: Math.random().toString(),
       x,
@@ -522,13 +586,14 @@ export default function GameCanvas({
       speed,
       radius,
       damage,
-      color,
+      color: finalColor,
       type,
       typeName,
       isBoss,
       scoreValue,
       lastAttackTime: 0,
       attackCooldown,
+      shape,
     });
   };
 
@@ -549,146 +614,151 @@ export default function GameCanvas({
 
       const stats = gameStats.current;
 
-      if (!isPaused && !showLevelUp && stats.hp > 0) {
-        // 1. Survival Time Increaser
-        stats.time += delta;
-        setHudTime(Math.floor(stats.time));
+      if (!isPaused && !showLevelUp && (stats.hp > 0 || isDyingRef.current)) {
+        if (!isDyingRef.current) {
+          // 1. Survival Time Increaser
+          stats.time += delta;
+          setHudTime(Math.floor(stats.time));
 
-        // Trigger victory condition (10 min = 600s)
-        if (stats.time >= stats.victoryTargetTime) {
-          handleGameOver(true);
-          return;
-        }
-
-        // Periodic Health Regeneration (Permanent badge benefit)
-        const regenBonus = upgrades.magnetLevel >= 5 ? 0.8 : upgrades.magnetLevel >= 3 ? 0.4 : 0;
-        if (regenBonus > 0) {
-          stats.hp = Math.min(stats.maxHp, stats.hp + regenBonus * delta);
-          setHudHp(Math.round(stats.hp));
-        }
-
-        // 2. Dash cooldown indicators
-        if (!hudDashReady && (now - stats.lastDashTime >= stats.dashCooldown)) {
-          setHudDashReady(true);
-        }
-
-        // Dash runtime logic
-        if (stats.isDashing) {
-          if (now > stats.dashEndTime) {
-            stats.isDashing = false;
-          } else {
-            // Move player at warp speed
-            stats.playerX += stats.dashVx * delta * 60;
-            stats.playerY += stats.dashVy * delta * 60;
-            
-            // Spawn trail particles
-            if (Math.random() < 0.5) {
-              particlesRef.current.push({
-                x: stats.playerX,
-                y: stats.playerY,
-                vx: (Math.random() - 0.5) * 2,
-                vy: (Math.random() - 0.5) * 2,
-                radius: 4,
-                color: character.imageColor,
-                life: 0,
-                maxLife: 15,
-              });
-            }
-          }
-        }
-
-        // 3. Joystick / Keyboard player movement
-        if (!stats.isDashing) {
-          let moveX = 0;
-          let moveY = 0;
-
-          // Keyboard input detection
-          if (keysPressed.current['w'] || keysPressed.current['arrowup']) moveY = -1;
-          if (keysPressed.current['s'] || keysPressed.current['arrowdown']) moveY = 1;
-          if (keysPressed.current['a'] || keysPressed.current['arrowleft']) moveX = -1;
-          if (keysPressed.current['d'] || keysPressed.current['arrowright']) moveX = 1;
-
-          // Touch virtual joystick handling
-          if (isTouchActive && joystickStart.current && joystickCurrent.current) {
-            const dx = joystickCurrent.current.x - joystickStart.current.x;
-            const dy = joystickCurrent.current.y - joystickStart.current.y;
-            const dist = Math.sqrt(dx * dx + dy * dy);
-            
-            if (dist > 5) {
-              moveX = dx / dist;
-              moveY = dy / dist;
-            }
+          // Trigger victory condition (10 min = 600s)
+          if (stats.time >= stats.victoryTargetTime) {
+            handleGameOver(true);
+            return;
           }
 
-          // Apply movement with normalize to prevent diagonal warp speed
-          if (moveX !== 0 || moveY !== 0) {
-            const len = Math.sqrt(moveX * moveX + moveY * moveY);
-            stats.playerX += (moveX / len) * stats.speed * delta * 60;
-            stats.playerY += (moveY / len) * stats.speed * delta * 60;
+          // Periodic Health Regeneration (Permanent badge benefit)
+          const regenBonus = upgrades.magnetLevel >= 5 ? 0.8 : upgrades.magnetLevel >= 3 ? 0.4 : 0;
+          if (regenBonus > 0) {
+            stats.hp = Math.min(stats.maxHp, stats.hp + regenBonus * delta);
+            setHudHp(Math.round(stats.hp));
           }
-        }
 
-        // Keep player bounded in the virtual scrolling arena
-        stats.playerX = Math.max(stats.playerRadius, Math.min(WORLD_WIDTH - stats.playerRadius, stats.playerX));
-        stats.playerY = Math.max(stats.playerRadius, Math.min(WORLD_HEIGHT - stats.playerRadius, stats.playerY));
+          // 2. Dash cooldown indicators
+          if (!hudDashReady && (now - stats.lastDashTime >= stats.dashCooldown)) {
+            setHudDashReady(true);
+          }
 
-        // 4. Enemy Spawning Wave logic
-        enemySpawnTimer += delta;
-        
-        // Spawn rates scale over time (shorter interval means faster spawning)
-        const spawnInterval = Math.max(0.4, 1.8 - Math.floor(stats.time / 60) * 0.15);
-        if (enemySpawnTimer >= spawnInterval) {
-          enemySpawnTimer = 0;
-
-          // Determine group spawn count based on survival time (scales up from 2 to 6)
-          const baseGroupSize = 2 + Math.floor(stats.time / 90);
-          const spawnCount = Math.min(6, baseGroupSize);
-
-          for (let i = 0; i < spawnCount; i++) {
-            // Randomly decide which enemy type based on survival time
-            const r = Math.random();
-            if (stats.time < 60) {
-              // First 1 min: mostly swarms, occasionally a blaster
-              spawnEnemy(r < 0.85 ? 'swarm' : 'blaster');
-            } else if (stats.time < 180) {
-              // 1-3 mins: swarms, blasters, occasional smartphone hazard
-              if (r < 0.5) spawnEnemy('swarm');
-              else if (r < 0.8) spawnEnemy('blaster');
-              else spawnEnemy('hazard');
-            } else if (stats.time < 360) {
-              // 3-6 mins: include reinforced smoke monster
-              if (r < 0.4) spawnEnemy('swarm');
-              else if (r < 0.7) spawnEnemy('blaster');
-              else if (r < 0.9) spawnEnemy('hazard');
-              else spawnEnemy('reinforced');
+          // Dash runtime logic
+          if (stats.isDashing) {
+            if (now > stats.dashEndTime) {
+              stats.isDashing = false;
             } else {
-              // 6 mins+: highly aggressive all types
-              if (r < 0.3) spawnEnemy('reinforced');
-              else if (r < 0.6) spawnEnemy('hazard');
-              else if (r < 0.8) spawnEnemy('blaster');
-              else spawnEnemy('swarm');
+              // Move player at warp speed
+              stats.playerX += stats.dashVx * delta * 60;
+              stats.playerY += stats.dashVy * delta * 60;
+              
+              // Spawn trail particles
+              if (Math.random() < 0.5) {
+                particlesRef.current.push({
+                  x: stats.playerX,
+                  y: stats.playerY,
+                  vx: (Math.random() - 0.5) * 2,
+                  vy: (Math.random() - 0.5) * 2,
+                  radius: 4,
+                  color: character.imageColor,
+                  life: 0,
+                  maxLife: 15,
+                });
+              }
             }
           }
-        }
 
-        // Trigger Boss Spawn every 3 minutes (180s, 360s, 540s)
-        const currentThreeMin = Math.floor(stats.time / 180);
-        if (currentThreeMin > 0 && Math.floor((stats.time - delta) / 180) < currentThreeMin) {
-          // Warning Flash
-          floatingTextsRef.current.push({
-            x: canvasDimensions.width / 2,
-            y: canvasDimensions.height / 3,
-            text: '⚠️ 경고: 학교 규율 파괴 단속 위반 주임쌤 보스 출현!',
-            color: '#f43f5e',
-            life: 0,
-            maxLife: 120,
-            isCritical: true,
-          });
-          spawnEnemy('boss');
-        }
+          // 3. Joystick / Keyboard player movement
+          if (!stats.isDashing) {
+            let moveX = 0;
+            let moveY = 0;
 
-        // 5. Automate Weapon Systems
-        fireWeapons(delta, now);
+            // Keyboard input detection
+            if (keysPressed.current['w'] || keysPressed.current['arrowup']) moveY = -1;
+            if (keysPressed.current['s'] || keysPressed.current['arrowdown']) moveY = 1;
+            if (keysPressed.current['a'] || keysPressed.current['arrowleft']) moveX = -1;
+            if (keysPressed.current['d'] || keysPressed.current['arrowright']) moveX = 1;
+
+            // Touch virtual joystick handling
+            if (isTouchActive && joystickStart.current && joystickCurrent.current) {
+              const dx = joystickCurrent.current.x - joystickStart.current.x;
+              const dy = joystickCurrent.current.y - joystickStart.current.y;
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              
+              if (dist > 5) {
+                moveX = dx / dist;
+                moveY = dy / dist;
+              }
+            }
+
+            // Apply movement with normalize to prevent diagonal warp speed
+            if (moveX !== 0 || moveY !== 0) {
+              const len = Math.sqrt(moveX * moveX + moveY * moveY);
+              stats.playerX += (moveX / len) * stats.speed * delta * 60;
+              stats.playerY += (moveY / len) * stats.speed * delta * 60;
+            }
+          }
+
+          // Keep player bounded in the virtual scrolling arena
+          stats.playerX = Math.max(stats.playerRadius, Math.min(WORLD_WIDTH - stats.playerRadius, stats.playerX));
+          stats.playerY = Math.max(stats.playerRadius, Math.min(WORLD_HEIGHT - stats.playerRadius, stats.playerY));
+
+          // 4. Enemy Spawning Wave logic
+          enemySpawnTimer += delta;
+          
+          // Spawn rates scale over time (shorter interval means faster spawning, with 1.5x spawn frequency boost)
+          const spawnInterval = Math.max(0.3, (1.8 - Math.floor(stats.time / 60) * 0.15) / 1.15);
+          if (enemySpawnTimer >= spawnInterval) {
+            enemySpawnTimer = 0;
+
+            // Determine group spawn count based on survival time (scaled up 1.5x, from 3 to 9)
+            const baseGroupSize = Math.floor((2 + Math.floor(stats.time / 90)) * 1.5);
+            const spawnCount = Math.min(10, baseGroupSize);
+
+            for (let i = 0; i < spawnCount; i++) {
+              // Randomly decide which enemy type based on survival time
+              const r = Math.random();
+              if (stats.time < 60) {
+                // First 1 min: mostly swarms, occasionally a blaster
+                spawnEnemy(r < 0.85 ? 'swarm' : 'blaster');
+              } else if (stats.time < 180) {
+                // 1-3 mins: swarms, blasters, occasional smartphone hazard
+                if (r < 0.5) spawnEnemy('swarm');
+                else if (r < 0.8) spawnEnemy('blaster');
+                else spawnEnemy('hazard');
+              } else if (stats.time < 360) {
+                // 3-6 mins: include reinforced smoke monster
+                if (r < 0.4) spawnEnemy('swarm');
+                else if (r < 0.7) spawnEnemy('blaster');
+                else if (r < 0.9) spawnEnemy('hazard');
+                else spawnEnemy('reinforced');
+              } else {
+                // 6 mins+: highly aggressive all types
+                if (r < 0.3) spawnEnemy('reinforced');
+                else if (r < 0.6) spawnEnemy('hazard');
+                else if (r < 0.8) spawnEnemy('blaster');
+                else spawnEnemy('swarm');
+              }
+            }
+          }
+
+          // Trigger Boss Spawn every 3 minutes (180s, 360s, 540s)
+          const currentThreeMin = Math.floor(stats.time / 180);
+          if (currentThreeMin > 0 && Math.floor((stats.time - delta) / 180) < currentThreeMin) {
+            // Warning Flash
+            floatingTextsRef.current.push({
+              x: canvasDimensions.width / 2,
+              y: canvasDimensions.height / 3,
+              text: '⚠️ 경고: 학교 규율 파괴 단속 위반 주임쌤 보스 출현!',
+              color: '#f43f5e',
+              life: 0,
+              maxLife: 120,
+              isCritical: true,
+            });
+            spawnEnemy('boss');
+          }
+
+          // 5. Automate Weapon Systems
+          fireWeapons(delta, now);
+
+          // 9. Update Gems Attraction & Magnet collect
+          updateGems(delta);
+        }
 
         // 6. Projectiles and Bullets Update
         updateProjectiles(delta);
@@ -698,9 +768,6 @@ export default function GameCanvas({
 
         // 8. Update Enemies (AI Tracking + Attack Player)
         updateEnemies(delta, now);
-
-        // 9. Update Gems Attraction & Magnet collect
-        updateGems(delta);
 
         // 10. Update Particles & Floating Text FX
         updateFX(delta);
@@ -1125,13 +1192,36 @@ export default function GameCanvas({
     stats.score += baseScoreGained;
     stats.kills++;
 
+    // Determine EXP gem value, radius, and distinct color depending on defeated enemy strength
+    let gemValue = 10;
+    let gemRadius = 4;
+    let gemColor = '#22c55e'; // Standard green for swarm
+
+    if (enemy.isBoss) {
+      gemValue = 60;
+      gemRadius = 9;
+      gemColor = '#facc15'; // Radiant Gold
+    } else if (enemy.type === 'reinforced') {
+      gemValue = 30;
+      gemRadius = 7;
+      gemColor = '#f97316'; // Vivid Orange
+    } else if (enemy.type === 'hazard') {
+      gemValue = 20;
+      gemRadius = 6;
+      gemColor = '#a855f7'; // Purple/Violet
+    } else if (enemy.type === 'blaster') {
+      gemValue = 15;
+      gemRadius = 5;
+      gemColor = '#06b6d4'; // Glowing Cyan
+    }
+
     // Spawn EXP Gem on location
     gemsRef.current.push({
       x: enemy.x,
       y: enemy.y,
-      value: enemy.isBoss ? 45 : 10,
-      radius: enemy.isBoss ? 8 : 4,
-      color: enemy.isBoss ? '#eab308' : '#22c55e', // yellow for boss, green for standard
+      value: gemValue,
+      radius: gemRadius,
+      color: gemColor,
     });
 
     // Explode sparks
@@ -1187,8 +1277,28 @@ export default function GameCanvas({
     });
 
     // Gameover check
-    if (stats.hp <= 0) {
-      handleGameOver(false);
+    if (stats.hp <= 0 && !isDyingRef.current) {
+      setIsDying(true);
+      isDyingRef.current = true;
+      
+      // Spawn massive defeat sparks around player
+      for (let i = 0; i < 40; i++) {
+        particlesRef.current.push({
+          x: stats.playerX,
+          y: stats.playerY,
+          vx: (Math.random() - 0.5) * 8,
+          vy: (Math.random() - 0.5) * 8,
+          radius: 2 + Math.random() * 4,
+          color: '#ef4444',
+          life: 0,
+          maxLife: 45 + Math.random() * 30,
+        });
+      }
+
+      // Smoothly transition to GameOver Screen after 2.5 seconds
+      setTimeout(() => {
+        handleGameOver(false);
+      }, 2500);
     }
   };
 
@@ -1323,10 +1433,10 @@ export default function GameCanvas({
   };
 
   const triggerLevelUpOptions = () => {
-    // Select 4 random level up items
+    // Select 3 random level up items
     // Shuffle choices array
     const shuffled = [...LEVEL_UP_CHOICES].sort(() => 0.5 - Math.random());
-    setLevelUpChoices(shuffled.slice(0, 4));
+    setLevelUpChoices(shuffled.slice(0, 3));
     setShowLevelUp(true);
   };
 
@@ -1505,17 +1615,79 @@ export default function GameCanvas({
         ctx.stroke();
       }
 
-      // Draw Enemy Core Circle
-      ctx.beginPath();
-      ctx.arc(e.x - cameraX, e.y - cameraY, e.radius, 0, Math.PI * 2);
-      ctx.fillStyle = e.color;
+      // Draw Enemy Core Circle or custom geometric shapes
+      const cx = e.x - cameraX;
+      const cy = e.y - cameraY;
+      const r = e.radius;
+      const shape = e.shape || 'circle';
+
+      ctx.save();
       ctx.shadowBlur = e.isBoss ? 16 : 6;
       ctx.shadowColor = e.color;
-      ctx.fill();
-
-      // Draw inner core representing enemy face or asset
+      ctx.fillStyle = e.color;
       ctx.beginPath();
-      ctx.arc(e.x - cameraX, e.y - cameraY, e.radius * 0.45, 0, Math.PI * 2);
+
+      if (shape === 'triangle') {
+        ctx.moveTo(cx, cy - r);
+        ctx.lineTo(cx + r * 0.9, cy + r * 0.7);
+        ctx.lineTo(cx - r * 0.9, cy + r * 0.7);
+        ctx.closePath();
+      } else if (shape === 'square') {
+        ctx.rect(cx - r, cy - r, r * 2, r * 2);
+      } else if (shape === 'pentagon') {
+        for (let i = 0; i < 5; i++) {
+          const angle = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+          ctx.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
+        }
+        ctx.closePath();
+      } else if (shape === 'hexagon') {
+        for (let i = 0; i < 6; i++) {
+          const angle = (i * 2 * Math.PI) / 6;
+          ctx.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
+        }
+        ctx.closePath();
+      } else if (shape === 'star') {
+        const points = e.isBoss ? 8 : 5;
+        const innerRadius = r * 0.45;
+        for (let i = 0; i < points * 2; i++) {
+          const angle = (i * Math.PI) / points - Math.PI / 2;
+          const rad = i % 2 === 0 ? r : innerRadius;
+          ctx.lineTo(cx + Math.cos(angle) * rad, cy + Math.sin(angle) * rad);
+        }
+        ctx.closePath();
+      } else if (shape === 'cross') {
+        const w = r * 0.35;
+        ctx.moveTo(cx - r, cy - w);
+        ctx.lineTo(cx - w, cy - w);
+        ctx.lineTo(cx - w, cy - r);
+        ctx.lineTo(cx + w, cy - r);
+        ctx.lineTo(cx + w, cy - w);
+        ctx.lineTo(cx + r, cy - w);
+        ctx.lineTo(cx + r, cy + w);
+        ctx.lineTo(cx + w, cy + w);
+        ctx.lineTo(cx + w, cy + r);
+        ctx.lineTo(cx - w, cy + r);
+        ctx.lineTo(cx - w, cy + w);
+        ctx.lineTo(cx - r, cy + w);
+        ctx.closePath();
+      } else {
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.restore();
+
+      // Draw inner core representing enemy face or pupil
+      ctx.beginPath();
+      if (shape === 'square') {
+        ctx.rect(cx - r * 0.4, cy - r * 0.4, r * 0.8, r * 0.8);
+      } else if (shape === 'triangle') {
+        ctx.moveTo(cx, cy - r * 0.3);
+        ctx.lineTo(cx + r * 0.4, cy + r * 0.3);
+        ctx.lineTo(cx - r * 0.4, cy + r * 0.3);
+        ctx.closePath();
+      } else {
+        ctx.arc(cx, cy, r * 0.45, 0, Math.PI * 2);
+      }
       ctx.fillStyle = '#020617';
       ctx.fill();
 
@@ -1689,6 +1861,35 @@ export default function GameCanvas({
       ctx.fillText(hudDashReady ? 'DASH' : 'WAIT', buttonX, buttonY);
       ctx.restore();
     }
+
+    // 11. Draw a beautiful red vignette & '학교 정화 실패' warning overlay when player is dying
+    if (isDying) {
+      const gradient = ctx.createRadialGradient(
+        canvas.width / 2, canvas.height / 2, canvas.width / 4,
+        canvas.width / 2, canvas.height / 2, canvas.width / 1.1
+      );
+      gradient.addColorStop(0, 'rgba(244, 63, 94, 0)');
+      gradient.addColorStop(1, 'rgba(244, 63, 94, 0.45)');
+      
+      ctx.save();
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Warning text
+      ctx.fillStyle = '#f43f5e';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = '#f43f5e';
+      ctx.fillText('🔴 학교 정화 실패 (체력 소진) 🔴', canvas.width / 2, canvas.height / 2 - 25);
+      
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '500 13px sans-serif';
+      ctx.shadowBlur = 0;
+      ctx.fillText('선도부 주임 선생님들이 성적 경고장을 발부하는 중...', canvas.width / 2, canvas.height / 2 + 15);
+      ctx.restore();
+    }
   };
 
   const handleGameOver = (victory: boolean) => {
@@ -1790,30 +1991,16 @@ export default function GameCanvas({
             </div>
           </div>
 
-          {/* Rightside: Control Buttons (Pause, Time Warp, Dash Cooldown Info) */}
+          {/* Rightside: Control Buttons (Pause, Fullscreen, Dash Cooldown Info) */}
           <div className="flex items-center gap-2 pointer-events-auto">
-            {/* Speed Warp control for testers */}
-            <div className="flex items-center bg-slate-900/90 border border-slate-800 rounded-xl p-1 shrink-0">
-              <span className="text-[9px] text-slate-500 font-bold font-mono px-1.5 uppercase">테스트 배속</span>
-              <button
-                onClick={() => setTimeMultiplier(1)}
-                className={`px-2 py-1 rounded text-[10px] font-bold cursor-pointer transition-colors ${timeMultiplier === 1 ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-slate-100'}`}
-              >
-                x1
-              </button>
-              <button
-                onClick={() => setTimeMultiplier(5)}
-                className={`px-2 py-1 rounded text-[10px] font-bold cursor-pointer transition-colors ${timeMultiplier === 5 ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-slate-100'}`}
-              >
-                x5
-              </button>
-              <button
-                onClick={() => setTimeMultiplier(20)}
-                className={`px-2 py-1 rounded text-[10px] font-bold cursor-pointer transition-colors ${timeMultiplier === 20 ? 'bg-rose-500 text-slate-950 animate-pulse' : 'text-slate-400 hover:text-slate-100'}`}
-              >
-                x20
-              </button>
-            </div>
+            {/* Fullscreen toggle button */}
+            <button
+              onClick={toggleFullscreen}
+              title={isFullscreen ? "창모드로 전환" : "전체화면으로 전환"}
+              className="p-2 bg-slate-900/90 border border-slate-800 hover:bg-slate-800 hover:border-slate-700 text-slate-100 hover:text-white rounded-xl transition-all cursor-pointer flex items-center justify-center"
+            >
+              {isFullscreen ? <Minimize className="w-4 h-4 text-cyan-400" /> : <Maximize className="w-4 h-4 text-cyan-400" />}
+            </button>
 
             <button
               onClick={togglePause}

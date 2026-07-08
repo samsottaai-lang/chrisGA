@@ -143,14 +143,14 @@ export default function GameOverScreen({
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 md:p-8 flex flex-col justify-center items-center overflow-x-hidden font-sans select-none relative">
+    <div className="h-[100dvh] max-h-[100dvh] overflow-y-auto bg-slate-950 text-slate-100 p-4 md:p-8 flex flex-col items-center md:justify-center font-sans select-none relative">
       {/* Visual background lights */}
       <div className={`absolute top-1/4 w-[35%] h-[35%] rounded-full blur-[120px] pointer-events-none ${
         victory ? 'bg-emerald-900/25' : 'bg-rose-900/25'
       }`} />
 
       {/* Main Container */}
-      <div className="w-full max-w-4xl bg-slate-900 border-2 border-slate-800 rounded-3xl overflow-hidden shadow-2xl relative z-10 grid grid-cols-1 md:grid-cols-12">
+      <div className="w-full max-w-4xl bg-slate-900 border-2 border-slate-800 rounded-3xl overflow-hidden shadow-2xl relative z-10 grid grid-cols-1 md:grid-cols-12 my-auto">
         
         {/* Left column: Summary Stats (SIGNAL LOST) */}
         <div className="md:col-span-5 p-6 md:p-8 bg-slate-950/80 flex flex-col justify-between border-b md:border-b-0 md:border-r border-slate-800">
@@ -169,8 +169,8 @@ export default function GameOverScreen({
                   <span className="text-[10px] bg-rose-500/10 border border-rose-500/20 text-rose-400 px-3 py-1 rounded-full font-bold tracking-widest uppercase animate-pulse">
                     SIGNAL LOST
                   </span>
-                  <h2 className="text-4xl md:text-5xl font-black text-rose-500 mt-2 tracking-tight">정학 조치!</h2>
-                  <p className="text-xs text-slate-400 mt-1">유해환경과 불량 세력에 교복 에너지가 소진되었습니다.</p>
+                  <h2 className="text-4xl md:text-5xl font-black text-rose-500 mt-2 tracking-tight">학교 정화 실패</h2>
+                  <p className="text-xs text-slate-400 mt-1">유해환경과 불량 세력에 교복 나노수트 에너지가 소진되었습니다.</p>
                 </>
               )}
             </div>
